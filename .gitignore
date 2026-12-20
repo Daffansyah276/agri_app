@@ -1,0 +1,14 @@
+@"
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.pyo
+runs/
+*.pt
+!models/README.md
+.DS_Store
+Thumbs.db
+*.log
+"@ | Out-File -FilePath .gitignore -Encoding utf8
