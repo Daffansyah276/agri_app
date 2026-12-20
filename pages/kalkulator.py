@@ -251,13 +251,13 @@ def show():
 - Estimasi biaya pestisida: **Rp {biaya_pest:,.0f}** per musim
             """)
 
-    # ── TAB 5: ANALISIS ROI ───────────────────────────────────────────────
+    # ── TAB 5: ANALISIS ROI, BEP, PAYBACK, NPV & IRR ──────────────────────
     with tab5:
-        st.markdown("### 💰 Analisis Return on Investment (ROI) Pertanian")
+        st.markdown("### 💰 Analisis Kelayakan Finansial (ROI, BEP, Payback Period, NPV, IRR)")
 
-        col1, col2 = st.columns(2)
+        col1, col2, col3 = st.columns(3)
         with col1:
-            st.markdown("**📤 Biaya Produksi**")
+            st.markdown("**📤 Biaya Operasional / Musim**")
             biaya_benih    = st.number_input("🌱 Biaya Benih (Rp)", 0, 100_000_000, 500_000, 50_000, key="roi_benih")
             biaya_pupuk    = st.number_input("🧪 Biaya Pupuk (Rp)", 0, 100_000_000, 1_500_000, 100_000, key="roi_pupuk")
             biaya_pestisid = st.number_input("🐛 Biaya Pestisida (Rp)", 0, 50_000_000, 800_000, 50_000, key="roi_pest")
@@ -265,30 +265,98 @@ def show():
             biaya_lain     = st.number_input("📦 Biaya Lain-lain (Rp)", 0, 50_000_000, 500_000, 50_000, key="roi_lain")
 
         with col2:
-            st.markdown("**📥 Pendapatan**")
+            st.markdown("**📥 Pendapatan / Musim**")
             hasil_ton      = st.number_input("🌾 Hasil Panen (ton)", 0.1, 1000.0, 5.0, 0.1, key="roi_ton")
             harga_per_kg   = st.number_input("💵 Harga Jual (Rp/kg)", 100, 100_000, 5_500, 100, key="roi_harga")
             subsidi        = st.number_input("🏛️ Subsidi / Bantuan (Rp)", 0, 50_000_000, 0, 100_000, key="roi_subsidi")
+            siklus_tahun   = st.number_input("🔄 Siklus Panen per Tahun", 1, 6, 2, 1, key="roi_siklus")
+            horison_tahun  = st.number_input("📅 Horison Proyek (Tahun)", 1, 20, 5, 1, key="roi_horison")
 
-        total_biaya    = biaya_benih + biaya_pupuk + biaya_pestisid + biaya_tenaker + biaya_lain
+        with col3:
+            st.markdown("**🏗️ Modal Investasi & Suku Bunga**")
+            investasi_awal = st.number_input("🚜 Investasi Awal / Fixed Asset (Rp)", 0, 500_000_000, 15_000_000, 1_000_000, key="roi_inves",
+                                             help="Mesin traktor mini, pompa irigasi ESP32, instalasi pipa tetes, dll.")
+            discount_rate  = st.number_input("📈 Discount Rate / Bunga Modal (%/th)", 0.0, 50.0, 10.0, 0.5, key="roi_disc") / 100.0
+
+        # Kalkulasi
+        total_biaya     = biaya_benih + biaya_pupuk + biaya_pestisid + biaya_tenaker + biaya_lain
         total_penjualan = hasil_ton * 1000 * harga_per_kg
         total_pendapatan = total_penjualan + subsidi
-        keuntungan     = total_pendapatan - total_biaya
-        roi_pct        = (keuntungan / total_biaya * 100) if total_biaya > 0 else 0
-        bep_kg         = total_biaya / harga_per_kg if harga_per_kg > 0 else 0
+        keuntungan      = total_pendapatan - total_biaya
+        roi_pct         = (keuntungan / total_biaya * 100) if total_biaya > 0 else 0
 
-        if st.button("💰 Hitung ROI", key="btn_roi"):
+        # BEP
+        bep_kg          = (total_biaya / harga_per_kg) if harga_per_kg > 0 else 0
+        bep_rp          = total_biaya
+
+        # Cashflow tahunan & Payback
+        cashflow_tahun  = keuntungan * siklus_tahun
+        payback_th      = (investasi_awal / cashflow_tahun) if (investasi_awal > 0 and cashflow_tahun > 0) else 0
+        payback_musim   = (investasi_awal / keuntungan) if (investasi_awal > 0 and keuntungan > 0) else 0
+
+        # NPV
+        npv = -investasi_awal
+        for t in range(1, int(horison_tahun) + 1):
+            npv += cashflow_tahun / math.pow(1 + discount_rate, t)
+
+        # IRR (Newton-Raphson numerik)
+        def calc_irr(c0, annual, n_years):
+            if c0 <= 0 or annual <= 0: return None
+            rate = 0.1
+            for _ in range(100):
+                f = -c0
+                df = 0
+                for t in range(1, int(n_years) + 1):
+                    f += annual / math.pow(1 + rate, t)
+                    df -= (t * annual) / math.pow(1 + rate, t + 1)
+                if abs(f) < 1.0:
+                    return rate
+                if df == 0: break
+                rate = rate - f / df
+                if rate < -0.9 or rate > 10.0 or math.isnan(rate):
+                    return None
+            return rate
+
+        irr_val = calc_irr(investasi_awal, cashflow_tahun, horison_tahun)
+
+        if st.button("💰 Hitung Kelayakan Finansial Lengkap", key="btn_roi"):
             st.markdown("---")
+            st.markdown("#### 📊 1. Kinerja Operasional per Musim")
             c1, c2, c3, c4 = st.columns(4)
-            c1.metric("Total Biaya", f"Rp {total_biaya:,.0f}")
+            c1.metric("Total Biaya Operasional", f"Rp {total_biaya:,.0f}")
             c2.metric("Total Pendapatan", f"Rp {total_pendapatan:,.0f}")
-            c3.metric("Keuntungan Bersih", f"Rp {keuntungan:,.0f}",
-                      delta=f"{roi_pct:.1f}% ROI")
-            c4.metric("BEP (Break Even)", f"{bep_kg:,.0f} kg")
+            c3.metric("Keuntungan Bersih", f"Rp {keuntungan:,.0f}", delta=f"{roi_pct:.1f}% ROI")
+            c4.metric("BEP (Break Even Unit)", f"{bep_kg:,.0f} kg")
 
-            if keuntungan > 0:
-                st.success(f"✅ **MENGUNTUNGKAN!** ROI = {roi_pct:.1f}% — Setiap Rp 1.000 yang diinvestasikan menghasilkan Rp {1000+roi_pct*10:,.0f}")
-            elif keuntungan == 0:
-                st.warning("⚖️ **IMPAS** — Pendapatan sama dengan biaya produksi.")
+            st.markdown("#### 📈 2. Analisis Investasi Modal (BEP, Payback, NPV & IRR)")
+            m1, m2, m3, m4 = st.columns(4)
+            m1.metric("BEP Omset", f"Rp {bep_rp:,.0f}", help="Minimal omset penjualan agar impas")
+
+            if investasi_awal <= 0:
+                m2.metric("Payback Period", "0 Tahun", "Tanpa modal tetap")
+            elif keuntungan <= 0:
+                m2.metric("Payback Period", "Tidak Tercapai", "Rugi operasional")
             else:
-                st.error(f"❌ **RUGI** — Kerugian sebesar Rp {abs(keuntungan):,.0f}. Pertimbangkan efisiensi biaya.")
+                m2.metric("Payback Period", f"{payback_th:.1f} Tahun", f"{payback_musim:.1f} musim tanam")
+
+            npv_label = "🟢 Layak (Positif)" if npv > 0 else "🔴 Tidak Layak"
+            m3.metric("NPV (Net Present Value)", f"Rp {npv:,.0f}", npv_label)
+
+            if irr_val is not None:
+                irr_pct = irr_val * 100
+                irr_delta = "🟢 > Suku Bunga" if irr_pct > (discount_rate * 100) else "🔴 < Suku Bunga"
+                m4.metric("IRR (Internal Rate)", f"{irr_pct:.1f}%", irr_delta)
+            else:
+                m4.metric("IRR", "N/A", "Tidak konvergen")
+
+            st.markdown("---")
+            if keuntungan > 0 and npv > 0:
+                st.success(f"""
+✅ **USAHA TANI SANGAT LAYAK & MENGUNTUNGKAN!**
+- **BEP (Titik Impas):** Minimal harus panen **{bep_kg:,.0f} kg** ({bep_kg/1000:.2f} ton) per musim agar modal kembali.
+- **Payback Period:** Modal investasi tetap sebesar **Rp {investasi_awal:,.0f}** kembali dalam **{payback_th:.1f} tahun** ({payback_musim:.1f} siklus panen).
+- **NPV:** **Rp {npv:,.0f}** (> 0 membuktikan proyek memberikan nilai tambah di atas bunga modal {discount_rate*100:.0f}%/th).
+- **IRR:** **{irr_val*100:.1f}%** (Tingkat imbal hasil internal jauh melampaui bunga perbankan).
+                """)
+            else:
+                st.error(f"❌ **PERHATIAN: USAHA TANI KURANG MENGUNTUNGKAN ATAU BERISIKO TINGGI.** Kerugian per musim atau NPV negatif (Rp {npv:,.0f}). Evaluasi kembali biaya input atau naikkan efisiensi hasil panen.")
