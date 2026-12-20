@@ -1,5 +1,5 @@
 """
-🌾 AgriFarm Pro - Aplikasi Pertanian Cerdas
+🌾 AgriNexa - Aplikasi Pertanian Cerdas
 Fitur:
   1. Kalkulator Pertanian (Pupuk, Irigasi, Hasil Panen, Pestisida, ROI)
   2. Pemantauan Suhu & Kadar Oksigen secara Real-time
@@ -10,7 +10,7 @@ import streamlit as st
 
 # ─── Konfigurasi Halaman ─────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="🌾 AgriFarm Pro",
+    page_title="🌾 AgriNexa",
     page_icon="🌾",
     layout="wide",
     initial_sidebar_state="expanded",

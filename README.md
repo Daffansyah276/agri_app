@@ -1,4 +1,4 @@
-# 🌾 AgriFarm Pro
+# 🌾 AgriNexa
 
 **Aplikasi Manajemen Pertanian Cerdas** berbasis AI — Kalkulator, Monitoring, dan Deteksi Hama menggunakan YOLOv8.
 
